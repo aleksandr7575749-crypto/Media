@@ -1,4 +1,6 @@
-<!DOCTYPE html>
+<!  .burger span{width:24px;height:2px;background:var(--text);border-radius:2px;transition:.3s}
+
+  /* ---------- HERO ---------- */DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
@@ -71,9 +73,7 @@
   .btn::before{content:'';position:absolute;inset:0;background:linear-gradient(120deg,transparent,rgba(255,255,255,.5),transparent);transform:translateX(-120%);transition:.6s}
   .btn:hover::before{transform:translateX(120%)}
   .burger{display:none;flex-direction:column;gap:5px;background:none;border:none;cursor:pointer;padding:6px}
-  .burger span{width:24px;height:2px;background:var(--text);border-radius:2px;transition:.3s}
 
-  /* ---------- HERO ---------- */
   .hero{
     min-height:100vh;display:flex;align-items:center;
     padding:130px 0 70px;position:relative;
@@ -731,10 +731,3 @@ document.getElementById('modalOverlay').addEventListener('click', (e) => {
 renderCalendar();
 updateBookingNote();
 
-/* ---------- CLOSE BURGER ON LINK CLICK ---------- */
-document.querySelectorAll('#menu a').forEach(a => {
-  a.addEventListener('click', () => document.getElementById('menu').classList.remove('open'));
-});
-</script>
-</body>
-</html>
