@@ -1,0 +1,18 @@
+name = "psychologist-worker"
+main = "worker.js"
+compatibility_date = "2024-11-01"
+
+[[kv_namespaces]]
+binding = "BOOKINGS"
+id = "ЗАМЕНИТЕ_НА_ВАШ_KV_ID"
+preview_id = "ЗАМЕНИТЕ_НА_ВАШ_PREVIEW_KV_ID"
+
+[vars]
+EMAIL_PROVIDER = "resend"
+PAYMENT_PROVIDER = "yookassa"
+PUBLIC_SITE_URL = "https://example.com"
+EMAIL_FROM = "Мария Петрова <no-reply@example.com>"
+EMAIL_TO = "owner@example.com"
+
+[triggers]
+crons = ["0 9 * * *"]
