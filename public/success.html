@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Оплата — Мария Петрова</title>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root{--bg:#f6f8fc;--ink:#141923;--muted:#5d6677;--blue:#1738d6;--lime:#d9f542;--card:#fff;--line:#dfe4ee;--shadow:0 24px 70px rgba(20,35,80,.10)}
+    html[data-theme="dark"]{--bg:#0b1020;--ink:#eef2ff;--muted:#9aa6c4;--blue:#5b7cff;--lime:#d9f542;--card:#111830;--line:#232c4a;--shadow:0 24px 70px rgba(0,0,0,.55)}
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:'Manrope',system-ui,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+    .card{background:var(--card);border-radius:28px;padding:36px;max-width:520px;width:100%;box-shadow:var(--shadow);text-align:center;border:1px solid var(--line)}
+    .badge{width:74px;height:74px;border-radius:50%;margin:0 auto 18px;display:flex;align-items:center;justify-content:center;font-size:34px;background:var(--lime);color:#101622}
+    h1{font-size:26px;letter-spacing:-.02em;margin-bottom:10px}
+    p{color:var(--muted);font-size:15px;margin-bottom:8px}
+    .summary{background:var(--bg);border-radius:16px;padding:16px;margin:18px 0;text-align:left;font-size:14px}
+    .summary div{display:flex;justify-content:space-between;padding:5px 0}
+    .summary span:first-child{color:var(--muted)}
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px 22px;border-radius:999px;font-weight:700;font-size:14px;text-decoration:none;background:var(--blue);color:#fff;margin-top:10px;box-shadow:0 12px 26px rgba(23,56,214,.32)}
+    .btn:hover{transform:translateY(-2px)}
+    .muted{font-size:12.5px;color:var(--muted);margin-top:14px}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="badge" id="badge">✓</div>
+    <h1 id="title">Оплата получена</h1>
+    <p id="subtitle">Спасибо! Ваша запись подтверждена.</p>
+
+    <div class="summary" id="summary" style="display:none">
+      <div><span>Услуга</span><strong id="sService">—</strong></div>
+      <div><span>Дата</span><strong id="sDate">—</strong></div>
+      <div><span>Время</span><strong id="sTime">—</strong></div>
+      <div><span>Длительность</span><strong id="sDur">—</strong></div>
+      <div><span>Стоимость</span><strong id="sPrice">—</strong></div>
+      <div><span>Статус</span><strong id="sStatus">—</strong></div>
+    </div>
+
+    <a class="btn" href="/">Вернуться на сайт</a>
+    <div class="muted">Если у вас остались вопросы — просто ответьте на письмо с подтверждением.</div>
+  </div>
+
+  <script>
+    const API_BOOKING = 'https://psychologist-worker.<subdomain>.workers.dev/booking/';
+    const params = new URLSearchParams(location.search);
+    const bookingId = params.get('booking');
+    const paid = params.get('paid') === '1';
+    const canceled = params.get('canceled') === '1';
+
+    const badge = document.getElementById('badge');
+    const title = document.getElementById('title');
+    const subtitle = document.getElementById('subtitle');
+    const summary = document.getElementById('summary');
+
+    if (canceled) {
+      badge.textContent = '↩';
+      badge.style.background = '#ffcc00';
+      title.textContent = 'Оплата отменена';
+      subtitle.textContent = 'Вы можете вернуться на сайт и оплатить позже.';
+    } else if (paid) {
+      badge.textContent = '✓';
+      title.textContent = 'Оплата получена';
+      subtitle.textContent = 'Спасибо! Ваша запись подтверждена.';
+    } else {
+      badge.textContent = '?';
+      badge.style.background = '#9aa6c4';
+      title.textContent = 'Проверяем статус';
+      subtitle.textContent = 'Загружаем данные вашей записи…';
+    }
+
+    async function loadBooking() {
+      if (!bookingId) return;
+      try {
+        const res = await fetch(API_BOOKING + encodeURIComponent(bookingId));
+        if (!res.ok) return;
+        const b = await res.json();
+        if (!b.ok) return;
+        summary.style.display = 'block';
+        document.getElementById('sService').textContent = b.service;
+        document.getElementById('sDate').textContent = b.dateLabel;
+        document.getElementById('sTime').textContent = `${b.time} (${b.tz})`;
+        document.getElementById('sDur').textContent = `${b.duration} мин`;
+        document.getElementById('sPrice').textContent = b.price;
+        document.getElementById('sStatus').textContent = b.paid ? '✅ оплачено' : (b.paymentStatus === 'refunded' ? '↩️ возврат' : '⏳ ожидает оплаты');
+        if (b.paid) {
+          badge.textContent = '✓';
+          title.textContent = 'Оплата получена';
+          subtitle.textContent = 'Спасибо! Ваша запись подтверждена.';
+        }
+      } catch (e) { console.warn(e); }
+    }
+    loadBooking();
+  </script>
+</body>
+</html>
