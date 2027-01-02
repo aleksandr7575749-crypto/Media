@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Админка — заявки</title>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body{font-family:'Manrope',sans-serif;background:#f6f8fc;color:#141923;margin:0;padding:30px}
+    .wrap{max-width:1000px;margin:0 auto;background:#fff;border-radius:24px;padding:24px;box-shadow:0 20px 60px rgba(20,35,80,.1)}
+    h1{font-size:24px;margin:0 0 16px}
+    .login{max-width:360px;margin:60px auto;background:#fff;border-radius:20px;padding:28px;box-shadow:0 20px 60px rgba(20,35,80,.1)}
+    .login h1{font-size:22px;margin-bottom:14px}
+    .login input{width:100%;padding:12px 14px;border-radius:12px;border:1px solid #dfe4ee;margin-bottom:10px;font-family:inherit;font-size:14px}
+    .login button{width:100%;padding:12px;border-radius:12px;border:none;background:#1738d6;color:#fff;font-weight:700;cursor:pointer}
+    .toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+    input,select,button{padding:9px 12px;border-radius:10px;border:1px solid #dfe4ee;background:#f5f8ff;font-family:inherit;font-size:13px}
+    button{cursor:pointer;font-weight:700}
+    table{width:100%;border-collapse:collapse;font-size:13px}
+    th,td{padding:9px 8px;text-align:left;border-bottom:1px solid #dfe4ee}
+    th{color:#5d6677;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em}
+    tr:hover td{background:#f5f8ff}
+    .del{background:#fdecec;color:#c0392b;border:none;padding:6px 10px;border-radius:8px;font-size:11.5px}
+    .refund{background:#fff7e0;color:#b07d00;border:none;padding:6px 10px;border-radius:8px;font-size:11.5px;margin-left:6px}
+    .empty{text-align:center;color:#5d6677;padding:30px;font-size:13px}
+    .hidden{display:none}
+  </style>
+</head>
+<body>
+  <div class="login" id="loginBox">
+    <h1>⚙️ Вход в админку</h1>
+    <input type="text" id="loginUser" placeholder="Логин" autocomplete="username" />
+    <input type="password" id="loginPass" placeholder="Пароль" autocomplete="current-password" />
+    <button id="loginBtn">Войти</button>
+    <div id="loginError" style="color:#c0392b;font-size:12.5px;margin-top:10px;"></div>
+  </div>
+
+  <div class="wrap hidden" id="adminBox">
+    <h1>⚙️ Админка — заявки</h1>
+    <div class="toolbar">
+      <input type="date" id="fDate" />
+      <select id="fService">
+        <option value="">Все услуги</option>
+        <option>Индивидуальная консультация</option>
+        <option>Консультация для пар</option>
+        <option>Долгосрочная терапия</option>
+      </select>
+      <button id="expCSV">Экспорт CSV</button>
+      <button id="expJSON">Экспорт JSON</button>
+      <button id="refresh">Обновить</button>
+      <button id="logout" style="background:#fdecec;color:#c0392b;">Выйти</button>
+    </div>
+    <table>
+      <thead><tr><th>Дата</th><th>Время</th><th>Услуга</th><th>Длит.</th><th>Клиент</th><th>Контакт</th><th>Оплата</th><th></th></tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+    <div class="empty" id="empty" style="display:none">Заявок нет</div>
+  </div>
+
+  <script>
+    const API = 'https://psychologist-worker.<subdomain>.workers.dev';
+    const $ = id => document.getElementById(id);
+
+    async function api(path, options = {}) {
+      const res = await fetch(API + path, {
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+        ...options
+      });
+      return res;
+    }
+
+    async function checkAuth() {
+      const res = await api('/auth/me');
+      if (res.ok) { showAdmin(); } else { showLogin(); }
+    }
+    function showLogin() { $('loginBox').classList.remove('hidden'); $('adminBox').classList.add('hidden'); }
+    function showAdmin() { $('loginBox').classList.add('hidden'); $('adminBox').classList.remove('hidden'); refresh(); }
+
+    $('loginBtn').addEventListener('click', async () => {
+      $('loginError').textContent = '';
+      const res = await api('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ user: $('loginUser').value, pass: $('loginPass').value })
+      });
+      if (res.ok) { showAdmin(); }
+      else { $('loginError').textContent = 'Неверный логин или пароль'; }
+    });
+    $('logout').addEventListener('click', async () => {
+      await api('/auth/logout', { method: 'POST' });
+      showLogin();
+    });
+
+    let bookings = [];
+    async function refresh() {
+      const res = await api('/bookings');
+      if (res.status === 401) { showLogin(); return; }
+      bookings = await res.json();
+      render();
+    }
+
+    function render() {
+      let list = bookings.slice().sort((a,b) => (a.dateKey + a.time).localeCompare(b.dateKey + b.time));
+      const fd = $('fDate').value, fs = $('fService').value;
+      if (fd) list = list.filter(b => b.dateKey === fd);
+      if (fs) list = list.filter(b => b.service === fs);
+      const tbody = $('tbody'); tbody.innerHTML = '';
+      if (!list.length) { $('empty').style.display = 'block'; return; }
+      $('empty').style.display = 'none';
+      list.forEach(b => {
+        const tr = document.createElement('tr');
+        const status = b.paid ? '✅ оплачено' : (b.paymentStatus === 'refunded' ? '↩️ возврат' : '⏳ ожидает');
+        tr.innerHTML = `<td>${b.dateLabel}</td><td>${b.time}</td><td>${b.service}</td><td>${b.duration} мин</td>
+          <td>${b.name}</td><td>${b.phone}</td><td>${status}</td>
+          <td>
+            ${b.paid ? `<button class="refund" data-id="${b.id}">Вернуть</button>` : ''}
+            <button class="del" data-id="${b.id}">Удалить</button>
+          </td>`;
+        tr.querySelector('.del').addEventListener('click', () => removeBooking(b.id));
+        const refundBtn = tr.querySelector('.refund');
+        if (refundBtn) refundBtn.addEventListener('click', () => refundBooking(b));
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function removeBooking(id) {
+      if (!confirm('Удалить заявку? Событие в Google Calendar тоже будет удалено.')) return;
+      const res = await api('/bookings', { method: 'DELETE', body: JSON.stringify({ id }) });
+      if (res.status === 401) { showLogin(); return; }
+      await refresh();
+    }
+
+    async function refundBooking(b) {
+      const input = prompt(`Сумма возврата (₽). Полная: ${b.price}. Введите сумму или оставьте пустым для полного возврата:`, '');
+      if (input === null) return;
+      const amount = input.trim() ? Number(input.replace(/[^\d.]/g, '')) : null;
+      const res = await api('/payment/refund', {
+        method: 'POST',
+        body: JSON.stringify({ bookingId: b.id, amount })
+      });
+      const data = await res.json();
+      if (data.ok) { alert('Возврат оформлен: ' + (data.refundId || '')); await refresh(); }
+      else { alert('Ошибка: ' + (data.error || 'неизвестно')); }
+    }
+
+    $('fDate').addEventListener('change', render);
+    $('fService').addEventListener('change', render);
+    $('refresh').addEventListener('click', refresh);
+    $('expCSV').addEventListener('click', () => {
+      const header = ['Дата','Время','Услуга','Длительность','Цена','Имя','Контакт','Часовой пояс','Оплата'];
+      const rows = bookings.map(b => [b.dateLabel, b.time, b.service, b.duration, b.price, b.name, b.phone, b.tz, b.paid ? 'paid' : (b.paymentStatus || 'pending')]);
+      const csv = [header, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\r\n');
+      const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'bookings.csv'; a.click(); URL.revokeObjectURL(url);
+    });
+    $('expJSON').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(bookings, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'bookings.json'; a.click(); URL.revokeObjectURL(url);
+    });
+
+    checkAuth();
+  </script>
+</body>
+</html>
