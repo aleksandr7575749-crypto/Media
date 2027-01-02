@@ -1,0 +1,15 @@
+﻿# Сайт психолога
+
+## Структура
+- `public/` — лендинг, админка, страница успеха
+- `worker/` — Cloudflare Worker (Telegram, Google Calendar, Email, Payments)
+- `.env.example` — список переменных
+
+## Деплой
+1. Задеплоить `worker/worker.js` на Cloudflare Workers.
+2. Задать секреты через `wrangler secret put`.
+3. Подключить `public/` к Cloudflare Pages.
+4. В `public/index.html` и `public/admin.html` заменить `<subdomain>` на адрес Worker.
+
+## Подробная инструкция
+См. сообщения в чате или раздел Deploy ниже.
